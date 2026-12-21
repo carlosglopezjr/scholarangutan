@@ -1,16 +1,25 @@
 """ PubMed abstract fetching"""
-
+import time
 import requests
 import streamlit as st
 from bs4 import BeautifulSoup
 
 class QueryResult:
-    def __init__(self,title:str, abstract:str, doi:str, authors:str, year:str):
+    def __init__(self,title:str,
+                 abstract:str,
+                 doi:str,
+                 authors:str,
+                 year:str
+                 ):
         self.title = title
         self.abstract = abstract
         self.doi = doi
         self.authors = authors
         self.year = year
+        self.embedding = None
+        self.similarity = None
+        self.summary = None
+        self.evidence = None
 
     def __repr__(self):
         return f"Title : {self.title},\n Abstract: {self.abstract} \n"
@@ -22,7 +31,21 @@ def fetch_pubmed_abstract(query: str, max_results: int = 1) -> list[QueryResult]
     params = {"query":query, "format":"json","resultType":"core", "pageSize":max_results}
 
     try:
-        response = requests.get(api_url, params = params)
+        for attempt in range(3):
+
+            response = requests.get(
+                api_url,
+                params=params,
+                timeout=30
+            )
+
+            if response.status_code != 503 or attempt == 2:
+                break
+
+            print(f"Server unavailable. Retrying ({attempt + 1}/2)...")
+
+            time.sleep(2 ** attempt)
+
         response.raise_for_status()
         data = response.json()
 

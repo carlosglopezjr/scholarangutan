@@ -11,6 +11,7 @@ RUN python -m pip install --no-cache-dir \
     beautifulsoup4 \
     openai \
     numpy \
+    pydantic \
     streamlit
 
 RUN useradd --create-home --uid 10001 agent
