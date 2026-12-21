@@ -4,6 +4,7 @@ from embeddings import generate_embedding
 from similarity import cosine_similarity,rank_papers
 from evidence import summarize_evidence, rerank_papers
 from generation import build_context, generate_answer
+from validation import extract_citations, validate_citations, generate_references
 
 
 
@@ -54,5 +55,12 @@ reranked_papers = rerank_papers(question, ranked_papers)
 context = build_context(reranked_papers)
 
 answer = generate_answer(question, context)
+citations = extract_citations(answer)
 
-print(answer)
+if validate_citations(citations, reranked_papers):
+    references = generate_references(citations, reranked_papers)
+
+    print(answer)
+    print(references)
+else:
+    print("Invalid citations detected.")
