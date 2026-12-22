@@ -1,0 +1,27 @@
+[
+    {
+        "id": "Q001",
+        "category": "Microbiology",
+        "question": "How does E. coli chemotax?"
+    },
+    {
+        "id": "Q002",
+        "category": "Cell Biology",
+        "question": "What mechanisms regulate autophagy during nutrient deprivation?"
+    },
+    {
+        "id": "Q003",
+        "category": "Molecular Biology",
+        "question": "How does alternative splicing contribute to protein diversity?"
+    },
+    {
+        "id": "Q004",
+        "category": "Biochemistry",
+        "question": "How does the mitochondrial electron transport chain couple electron transfer to ATP production?"
+    },
+    {
+        "id": "Q005",
+        "category": "Genetics",
+        "question": "How do histone modifications influence gene expression?"
+    }
+]

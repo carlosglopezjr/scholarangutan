@@ -30,20 +30,30 @@ def fetch_pubmed_abstract(query: str, max_results: int = 1) -> list[QueryResult]
 
     params = {"query":query, "format":"json","resultType":"core", "pageSize":max_results}
 
+    max_attempts = 3
+
     try:
-        for attempt in range(3):
+        for attempt in range(max_attempts):
 
-            response = requests.get(
-                api_url,
-                params=params,
-                timeout=30
-            )
+            try:
+                response = requests.get(
+                    api_url,
+                    params=params,
+                    timeout=30
+                )
+            except (requests.exceptions.Timeout,
+                    requests.exceptions.ConnectionError) as e:
+            
+                    if attempt == max_attempts - 1:
+                        raise
+                    print(f"Connection failed: {e}. Retrying...")
+                    time.sleep(2 ** attempt)
+                    continue
 
-            if response.status_code != 503 or attempt == 2:
+            if response.status_code != 503 or attempt ==  max_attempts - 1:
                 break
 
             print(f"Server unavailable. Retrying ({attempt + 1}/2)...")
-
             time.sleep(2 ** attempt)
 
         response.raise_for_status()
@@ -69,6 +79,7 @@ def fetch_pubmed_abstract(query: str, max_results: int = 1) -> list[QueryResult]
 
     except requests.RequestException as e:
         raise RuntimeError(f"Error fetching abstracts: {e}") from e
+
 
 
 
