@@ -1,0 +1,11 @@
+cff-version: 1.2.0
+message: "If you reference this software, please cite it as follows."
+title: "Scholarangutan"
+authors:
+  - family-names: "Gonzalez Lopez"
+    given-names: "Carlos"
+type: software
+abstract: >
+  An AI research agent for scientific literature
+  retrieval, semantic evidence ranking, and
+  citation-grounded answer synthesis.

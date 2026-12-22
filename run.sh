@@ -6,4 +6,5 @@ podman run --rm -it \
     --security-opt=no-new-privileges \
     --read-only \
     -v "$PWD:/app:ro" \
+    -v "$PWD/benchmarks/results:/app/benchmarks/results:rw" \
     scientific-rag

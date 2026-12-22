@@ -6,12 +6,15 @@ ENV PYTHONUNBUFFERED=1 \
 
 WORKDIR /app
 
+ENV MPLCONFIGDIR=/tmp/matplotlib
+
 RUN python -m pip install --no-cache-dir \
     requests \
     beautifulsoup4 \
     openai \
     numpy \
     pydantic \
+    matplotlib \
     streamlit
 
 RUN useradd --create-home --uid 10001 agent

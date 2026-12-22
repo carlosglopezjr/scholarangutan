@@ -1,3 +1,4 @@
+import time
 from query import generate_search_query
 from retrieval import fetch_pubmed_abstract
 from embeddings import generate_embedding
@@ -11,32 +12,80 @@ from validation import extract_citations,\
       build_revision_feedback,\
       Claim, ClaimVerification, evaluate_answer,\
       is_better_answer
+from profiling import timed_call
+
 
 
 def run_research(question: str, max_revisions: int =2) -> dict:
     #Litrature retrieval
-    query = generate_search_query(question)
+    stage_times = {}
+    query = timed_call(
+    stage_times,
+    "query_generation",
+    generate_search_query,
+    question
+)
     print(f"LLM-generated query: {query}")
-    papers = fetch_pubmed_abstract(query,10)
+    papers = timed_call(
+    stage_times,
+    "literature_retrieval",
+    fetch_pubmed_abstract,
+    query,
+    10
+)
 
     #Semantic ranking and evidence reranking
-    ranked_papers = rank_papers(question, papers, top_k=5)
-    reranked_papers = rerank_papers(question, ranked_papers)
+    ranked_papers = timed_call(
+    stage_times,
+    "semantic_ranking",
+    rank_papers,
+    question,
+    papers,
+    top_k=5
+)
+    reranked_papers = timed_call(
+    stage_times,
+    "evidence_reranking",
+    rerank_papers,
+    question,
+    ranked_papers
+)
 
     #Initial answer generation
-    context = build_context(reranked_papers)
+    context = timed_call(
+    stage_times,
+    "context_construction",
+    build_context,
+    reranked_papers
+    )
 
-    answer = generate_answer(question, context)
-    citations = extract_citations(answer)
+    answer = timed_call(
+        stage_times,
+        "answer_generation",
+        generate_answer,
+        question,
+        context
+    )
+  
 
     
     current_answer = answer
-    extracted, verifications, metrics, feedback = evaluate_answer(current_answer, reranked_papers)
-
+    extracted, verifications, metrics, feedback = timed_call(
+    stage_times,
+    "initial_evaluation",
+    evaluate_answer,
+    current_answer,
+    reranked_papers
+)
     #Initialize state
     original_metrics = metrics
 
-    revision_context = build_revision_context(reranked_papers)
+    revision_context = timed_call(
+    stage_times,
+    "revision_context",
+    build_revision_context,
+    reranked_papers
+)
 
     best_answer = current_answer
     best_metrics = metrics
@@ -55,9 +104,23 @@ def run_research(question: str, max_revisions: int =2) -> dict:
             break
         print(f"Revision attempt {attempt+1}/{max_revisions}")
 
-        current_answer = revise_answer(question,current_answer, revision_context, feedback)
+        current_answer = timed_call(
+        stage_times,
+        "revision_generation",
+        revise_answer,
+        question,
+        current_answer,
+        revision_context,
+        feedback
+        )
 
-        extracted, verifications, metrics, feedback = evaluate_answer(current_answer, reranked_papers)
+        extracted, verifications, metrics, feedback = timed_call(
+            stage_times,
+            "revision_evaluation",
+            evaluate_answer,
+            current_answer,
+            reranked_papers
+            )
         print(f"Revision {attempt + 1} metrics:")
         print(metrics)
 
@@ -70,9 +133,31 @@ def run_research(question: str, max_revisions: int =2) -> dict:
             best_revision = revision_count
 
     # Final citation validation
-    citations = extract_citations(best_answer)
-    citations_valid = validate_citations(citations, reranked_papers)
+    citations = timed_call(
+    stage_times,
+    "citation_extraction",
+    extract_citations,
+    best_answer
+    )
 
+    citations_valid = timed_call(
+        stage_times,
+        "citation_validation",
+        validate_citations,
+        citations,
+        reranked_papers
+    )
+
+    references = (
+        timed_call(
+            stage_times,
+            "reference_generation",
+            generate_references,
+            citations,
+            reranked_papers
+        )
+        if citations_valid else None
+    )
     references = (
         generate_references(citations, reranked_papers)
         if citations_valid else None
@@ -95,5 +180,6 @@ def run_research(question: str, max_revisions: int =2) -> dict:
         "selected_revision": best_revision,
         "final_feedback": best_feedback,
         "citations_valid": citations_valid,
-        "references": references
+        "references": references,
+        "stage_times" : stage_times
     }
