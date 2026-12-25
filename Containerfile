@@ -15,6 +15,7 @@ RUN python -m pip install --no-cache-dir \
     numpy \
     pydantic \
     matplotlib \
+    lxml \
     streamlit
 
 RUN useradd --create-home --uid 10001 agent

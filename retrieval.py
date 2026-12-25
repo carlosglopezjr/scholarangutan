@@ -1,4 +1,4 @@
-""" PubMed abstract fetching"""
+""" Retrieve publications and XML documents"""
 import time
 import requests
 import streamlit as st
@@ -9,7 +9,9 @@ class QueryResult:
                  abstract:str,
                  doi:str,
                  authors:str,
-                 year:str
+                 year:str,
+                 pmcid: str = "",
+                 is_open_access: bool = False
                  ):
         self.title = title
         self.abstract = abstract
@@ -20,6 +22,9 @@ class QueryResult:
         self.similarity = None
         self.summary = None
         self.evidence = None
+        self.pmcid = pmcid
+        self.is_open_access = is_open_access
+    
 
     def __repr__(self):
         return f"Title : {self.title},\n Abstract: {self.abstract} \n"
@@ -68,17 +73,88 @@ def fetch_pubmed_abstract(query: str, max_results: int = 1) -> list[QueryResult]
             doi = result.get("doi","")
             authors = result.get("authorString","")
             year = result.get("pubYear","")
+            pmcid = result.get("pmcid", "")
+            is_open_access = result.get("isOpenAccess", "N") == "Y"
 
             soup = BeautifulSoup(abstract, "html.parser")
             abstract = soup.get_text(separator=" ", strip=True)
             
-            paper = QueryResult(title, abstract, doi, authors, year)
+            paper = QueryResult(title, abstract, doi, authors, year, pmcid, is_open_access)
             papers.append(paper)
 
         return papers
 
     except requests.RequestException as e:
         raise RuntimeError(f"Error fetching abstracts: {e}") from e
+
+
+def fetch_full_text(pmcid: str) -> str | None:
+
+    if not pmcid:
+        return None
+
+    api_url = (
+        "https://www.ebi.ac.uk/europepmc/webservices/rest/"
+        f"{pmcid}/fullTextXML"
+    )
+
+    max_attempts = 3
+    retryable_statuses = {500, 502, 503, 504}
+
+    try:
+
+        for attempt in range(max_attempts):
+
+            try:
+                response = requests.get(
+                    api_url,
+                    timeout=30
+                )
+
+            except (
+                requests.exceptions.Timeout,
+                requests.exceptions.ConnectionError
+            ) as e:
+
+                if attempt == max_attempts - 1:
+                    raise
+
+                wait_time = 2 ** attempt
+
+                print(f"Connection failed: {e}")
+                print(f"Retrying in {wait_time}s...")
+
+                time.sleep(wait_time)
+                continue
+
+            if response.status_code == 404:
+                return None
+
+            if (
+                response.status_code not in retryable_statuses
+                or attempt == max_attempts - 1
+            ):
+                break
+
+            wait_time = 2 ** attempt
+
+            print(
+                f"Server error {response.status_code} "
+                f"for {pmcid}. Retrying in {wait_time}s..."
+            )
+
+            time.sleep(wait_time)
+
+        response.raise_for_status()
+
+        return response.text
+
+    except requests.RequestException as e:
+
+        raise RuntimeError(
+            f"Error fetching full text for {pmcid}: {e}"
+        ) from e
+
 
 
 
